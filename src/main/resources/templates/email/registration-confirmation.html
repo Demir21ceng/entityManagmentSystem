@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kayıt Onayı</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 30px auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        .header { background: linear-gradient(135deg, #6c63ff, #4ecdc4); padding: 40px 30px; text-align: center; }
+        .header h1 { color: #fff; margin: 0; font-size: 28px; }
+        .header p { color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 15px; }
+        .body { padding: 30px; }
+        .greeting { font-size: 17px; color: #333; margin-bottom: 20px; }
+        .event-card { background: #f8f7ff; border-left: 4px solid #6c63ff; border-radius: 8px; padding: 20px; margin: 20px 0; }
+        .event-card h2 { color: #6c63ff; margin: 0 0 12px; font-size: 20px; }
+        .info-row { display: flex; align-items: center; margin: 8px 0; color: #555; font-size: 14px; }
+        .info-row .label { font-weight: 600; min-width: 120px; color: #333; }
+        .ticket-box { background: #fff3cd; border: 2px dashed #ffc107; border-radius: 8px; padding: 16px; text-align: center; margin: 20px 0; }
+        .ticket-box .tier { font-size: 20px; font-weight: 700; color: #333; }
+        .ticket-box .price { font-size: 24px; font-weight: 800; color: #6c63ff; margin-top: 6px; }
+        .qr-section { text-align: center; margin: 24px 0; }
+        .qr-section p { color: #666; font-size: 13px; margin-top: 12px; }
+        .qr-code { background: #f0f0f0; border-radius: 8px; padding: 12px; display: inline-block; font-family: monospace; font-size: 12px; color: #555; word-break: break-all; }
+        .footer { background: #f9f9f9; padding: 20px 30px; text-align: center; color: #888; font-size: 12px; border-top: 1px solid #eee; }
+        .btn { display: inline-block; background: #6c63ff; color: #fff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 600; margin-top: 16px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- HEADER -->
+    <div class="header">
+        <h1>✅ Kayıt Onaylandı!</h1>
+        <p>Biletiniz başarıyla oluşturuldu</p>
+    </div>
+
+    <!-- BODY -->
+    <div class="body">
+        <p class="greeting">
+            Merhaba <strong th:text="${attendeeName}">Kullanıcı</strong>,
+        </p>
+        <p style="color:#555;">
+            Aşağıdaki etkinliğe kaydınız başarıyla tamamlandı. QR kodunuz email ekinde bulunmaktadır.
+        </p>
+
+        <!-- ETKİNLİK BİLGİLERİ -->
+        <div class="event-card">
+            <h2 th:text="${eventTitle}">Etkinlik Adı</h2>
+            <div class="info-row">
+                <span class="label">📅 Tarih</span>
+                <span th:text="${#temporals.format(eventStart, 'dd MMMM yyyy')}">01 Ocak 2025</span>
+            </div>
+            <div class="info-row">
+                <span class="label">🕐 Saat</span>
+                <span th:text="${#temporals.format(eventStart, 'HH:mm')} + ' — ' + ${#temporals.format(eventEnd, 'HH:mm')}">19:00 — 22:00</span>
+            </div>
+            <div class="info-row" th:if="${eventLocation != null}">
+                <span class="label">📍 Mekan</span>
+                <span th:text="${eventLocation}">İstanbul</span>
+            </div>
+            <div class="info-row" th:if="${eventLocation == null}">
+                <span class="label">💻 Format</span>
+                <span>Online Etkinlik</span>
+            </div>
+        </div>
+
+        <!-- BİLET BİLGİSİ -->
+        <div class="ticket-box">
+            <div>Bilet Türünüz</div>
+            <div class="tier" th:text="${ticketType}">NORMAL</div>
+            <div class="price" th:text="'₺' + ${#numbers.formatDecimal(price, 0, 'COMMA', 2, 'POINT')}">₺150,00</div>
+        </div>
+
+        <!-- QR KOD BİLGİSİ -->
+        <div class="qr-section">
+            <p><strong>📎 QR Kodunuz bu emaile eklidir.</strong> Etkinlik girişinde okutmanız yeterlidir.</p>
+            <p>QR kod UUID:</p>
+            <div class="qr-code" th:text="${qrCodeUuid}">uuid-code-here</div>
+        </div>
+
+        <p style="color:#888; font-size:13px;">
+            Kayıt tarihiniz: <span th:text="${#temporals.format(registrationDate, 'dd.MM.yyyy HH:mm')}">01.01.2025 12:00</span>
+        </p>
+    </div>
+
+    <!-- FOOTER -->
+    <div class="footer">
+        <p>Bu email EventHub tarafından otomatik gönderilmiştir. Lütfen yanıtlamayın.</p>
+        <p>Sorularınız için destek ekibimizle iletişime geçebilirsiniz.</p>
+    </div>
+</div>
+</body>
+</html>

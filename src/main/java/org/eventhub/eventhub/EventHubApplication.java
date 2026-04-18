@@ -6,11 +6,13 @@ import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.data.web.config.EnableSpringDataWebSupport;
+import org.springframework.scheduling.annotation.EnableAsync;
 
 @SpringBootApplication(exclude = {UserDetailsServiceAutoConfiguration.class})
 @EntityScan("org.eventhub.eventhub.entity")
 @EnableJpaRepositories("org.eventhub.eventhub.repo")
 @EnableSpringDataWebSupport(pageSerializationMode = EnableSpringDataWebSupport.PageSerializationMode.VIA_DTO)
+@EnableAsync
 public class EventHubApplication {
 
     public static void main(String[] args) {

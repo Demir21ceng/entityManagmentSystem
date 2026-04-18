@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Kayıt İptali</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 30px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        .header { background: linear-gradient(135deg, #ff6b6b, #ee5a24); padding: 40px 30px; text-align: center; }
+        .header h1 { color: #fff; margin: 0; font-size: 26px; }
+        .header p  { color: rgba(255,255,255,0.85); margin: 8px 0 0; }
+        .body  { padding: 30px; }
+        .event-card { background: #fff5f5; border-left: 4px solid #ff6b6b; border-radius: 8px; padding: 20px; margin: 20px 0; }
+        .event-card h2 { color: #ee5a24; margin: 0 0 10px; }
+        .info-row { margin: 8px 0; color: #555; font-size: 14px; }
+        .info-row .label { font-weight: 600; min-width: 120px; color: #333; display: inline-block; }
+        .footer { background: #f9f9f9; padding: 20px 30px; text-align: center; color: #888; font-size: 12px; border-top: 1px solid #eee; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>❌ Kayıt İptal Edildi</h1>
+        <p>Üzgünüz, kaydınız iptal edilmiştir.</p>
+    </div>
+    <div class="body">
+        <p>Merhaba <strong th:text="${attendeeName}">Kullanıcı</strong>,</p>
+        <p>Aşağıdaki etkinliğe ait kaydınız iptal edilmiştir.</p>
+
+        <div class="event-card">
+            <h2 th:text="${eventTitle}">Etkinlik Adı</h2>
+            <div class="info-row">
+                <span class="label">📅 Tarih</span>
+                <span th:text="${#temporals.format(eventStart, 'dd MMMM yyyy HH:mm')}">01 Ocak 2025</span>
+            </div>
+            <div class="info-row">
+                <span class="label">🎫 Bilet Türü</span>
+                <span th:text="${ticketType}">NORMAL</span>
+            </div>
+        </div>
+
+        <p style="color:#666;">Başka etkinliklerimize göz atmak için platformumuzu ziyaret edebilirsiniz.</p>
+    </div>
+    <div class="footer">
+        <p>Bu email EventHub tarafından otomatik gönderilmiştir.</p>
+    </div>
+</div>
+</body>
+</html>

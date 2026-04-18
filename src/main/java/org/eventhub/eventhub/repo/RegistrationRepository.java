@@ -17,4 +17,8 @@ public interface RegistrationRepository extends JpaRepository<Registration,Long>
 
     // Kullanıcının kendi biletlerini görmesi
     List<Registration> findByAttendeeId(Long attendeeId);
+
+    // Organizatörün etkinliğine ait tüm kayıtlar (dashboard için)
+    List<Registration> findByEventId(Long eventId);
+
 }

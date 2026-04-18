@@ -103,7 +103,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/categories").permitAll()
 
                         // Statik dosyalar
-                        .requestMatchers("/images/**", "/uploads/**").permitAll()
+                        .requestMatchers("/images/**", "/uploads/**", "/qrcodes/**").permitAll()
 
                         // Admin endpoint'leri sadece ADMIN rolüne
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

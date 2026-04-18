@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Etkinlik Hatırlatma</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 30px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        .header { background: linear-gradient(135deg, #f9ca24, #f0932b); padding: 40px 30px; text-align: center; }
+        .header h1 { color: #fff; margin: 0; font-size: 26px; }
+        .header p  { color: rgba(255,255,255,0.9); margin: 8px 0 0; }
+        .body  { padding: 30px; }
+        .event-card { background: #fff8f0; border-left: 4px solid #f9ca24; border-radius: 8px; padding: 20px; margin: 20px 0; }
+        .event-card h2 { color: #f0932b; margin: 0 0 12px; }
+        .info-row { margin: 8px 0; font-size: 14px; color: #555; }
+        .info-row .label { font-weight: 600; min-width: 120px; color: #333; display: inline-block; }
+        .qr-code { background: #f0f0f0; border-radius: 8px; padding: 10px; font-family: monospace; font-size: 12px; color: #555; word-break: break-all; }
+        .footer { background: #f9f9f9; padding: 20px 30px; text-align: center; color: #888; font-size: 12px; border-top: 1px solid #eee; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>⏰ Yarın Etkinliğiniz Var!</h1>
+        <p>Unutmayın, yakında görüşeceğiz!</p>
+    </div>
+    <div class="body">
+        <p>Merhaba <strong th:text="${attendeeName}">Kullanıcı</strong>,</p>
+        <p>Kayıtlı olduğunuz etkinlik <strong>yarın</strong> gerçekleşecek! Hazır olun 🎉</p>
+
+        <div class="event-card">
+            <h2 th:text="${eventTitle}">Etkinlik Adı</h2>
+            <div class="info-row">
+                <span class="label">📅 Tarih</span>
+                <span th:text="${#temporals.format(eventStart, 'dd MMMM yyyy')}">01 Ocak 2025</span>
+            </div>
+            <div class="info-row">
+                <span class="label">🕐 Saat</span>
+                <span th:text="${#temporals.format(eventStart, 'HH:mm')}">19:00</span>
+            </div>
+            <div class="info-row" th:if="${eventLocation != null}">
+                <span class="label">📍 Mekan</span>
+                <span th:text="${eventLocation}">İstanbul</span>
+            </div>
+            <div class="info-row" th:if="${eventLocation == null}">
+                <span class="label">💻 Format</span>
+                <span>Online Etkinlik</span>
+            </div>
+            <div class="info-row">
+                <span class="label">🎫 Bilet Türü</span>
+                <span th:text="${ticketType}">NORMAL</span>
+            </div>
+        </div>
+
+        <p style="color:#555;">QR kodunuzu hazır bulundurun:</p>
+        <div class="qr-code" th:text="${qrCodeUuid}">uuid-code</div>
+    </div>
+    <div class="footer">
+        <p>Bu email EventHub tarafından otomatik gönderilmiştir. İptal için platforma giriş yapın.</p>
+    </div>
+</div>
+</body>
+</html>
