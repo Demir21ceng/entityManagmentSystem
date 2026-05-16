@@ -30,6 +30,9 @@ public class QrCodeService {
     @Value("${file.qrcode-dir}")
     private String qrCodeDir;
 
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
+
     // QR görüntü boyutu — 300x300 çoğu okuyucu için yeterli
     private static final int QR_WIDTH  = 300;
     private static final int QR_HEIGHT = 300;
@@ -51,9 +54,10 @@ public class QrCodeService {
                 throw new BusinessException("Geçersiz QR dosya yolu tespit edildi");
             }
 
-            // ZXing ile QR matrisi üret
+            // ZXing ile QR matrisi üret (Frontend yönlendirmesi ile)
             QRCodeWriter writer = new QRCodeWriter();
-            BitMatrix bitMatrix = writer.encode(uuid, BarcodeFormat.QR_CODE, QR_WIDTH, QR_HEIGHT);
+            String qrContent = frontendUrl + "/ticket-info/" + uuid;
+            BitMatrix bitMatrix = writer.encode(qrContent, BarcodeFormat.QR_CODE, QR_WIDTH, QR_HEIGHT);
 
             // PNG olarak diske yaz
             MatrixToImageWriter.writeToPath(bitMatrix, "PNG", filePath);
@@ -80,5 +84,23 @@ public class QrCodeService {
     public Path getQrCodePath(String uuid) {
         Path dirPath = Paths.get(qrCodeDir).toAbsolutePath().normalize();
         return dirPath.resolve(uuid + ".png").normalize();
+    }
+
+    /**
+     * QR kod PNG dosyasını diskten siler.
+     * Etkinlik tamamlandığında yer açmak için kullanılır.
+     *
+     * @param uuid Kayıt UUID'si
+     */
+    public void deleteQrCode(String uuid) {
+        try {
+            Path filePath = getQrCodePath(uuid);
+            if (Files.exists(filePath)) {
+                Files.delete(filePath);
+                log.info("QR kod dosyası silindi: {}", filePath.getFileName());
+            }
+        } catch (IOException e) {
+            log.error("QR kod dosyası silinirken hata oluştu: {} - {}", uuid, e.getMessage());
+        }
     }
 }

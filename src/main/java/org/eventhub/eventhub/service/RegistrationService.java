@@ -61,4 +61,13 @@ public interface RegistrationService {
      * @return Kayıt listesi
      */
     List<RegistrationResponseDto> getRegistrationsByEvent(Long eventId, Long organizerId);
+
+    /**
+     * QR kod UUID'si ile bilet detayını döner.
+     * Bu endpoint public olarak erişilebilir olacak.
+     *
+     * @param qrCodeUuid QR kod UUID'si
+     * @return Kayıt bilgisi
+     */
+    RegistrationResponseDto getRegistrationByQr(String qrCodeUuid);
 }

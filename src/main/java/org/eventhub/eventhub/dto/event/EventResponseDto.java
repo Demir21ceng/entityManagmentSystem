@@ -25,5 +25,8 @@ public class EventResponseDto {
     private int maxCapacity;
     private String categoryName;
     private String organizerName;
+
+
 }
+
 

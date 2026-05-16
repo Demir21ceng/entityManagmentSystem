@@ -43,6 +43,9 @@ public class Registration {
     private boolean isCheckedIn = false;
     private LocalDateTime checkInTime;
 
+    @Column(name = "is_reminder_sent", nullable = false, columnDefinition = "boolean default false")
+    private boolean isReminderSent = false;
+
     @CreationTimestamp
     private LocalDateTime registrationDate;
 }

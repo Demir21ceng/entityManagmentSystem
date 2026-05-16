@@ -16,7 +16,10 @@ public interface RegistrationMapper {
     @Mapping(target = "eventTitle",       source = "event.title")
     @Mapping(target = "eventStartTime",   source = "event.startTime")
     @Mapping(target = "eventLocation",    source = "event.location")
+    @Mapping(target = "eventImagePath",   source = "event.imagePath")
+    @Mapping(target = "eventStatus",      source = "event.eventStatus")
     @Mapping(target = "ticketTierId",     source = "ticketTier.id")
+
     @Mapping(target = "ticketType",       source = "ticketTier.ticketType")
     @Mapping(target = "price",            source = "ticketTier.price")
     @Mapping(target = "checkedIn",        source = "checkedIn")

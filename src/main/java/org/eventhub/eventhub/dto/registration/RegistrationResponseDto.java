@@ -1,8 +1,10 @@
 package org.eventhub.eventhub.dto.registration;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import org.eventhub.eventhub.enums.EventStatus;
 import org.eventhub.eventhub.enums.RegistrationStatus;
 import org.eventhub.eventhub.enums.TicketType;
+
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -20,6 +22,9 @@ public record RegistrationResponseDto(
         LocalDateTime eventStartTime,
 
         String eventLocation,
+        String eventImagePath,
+        EventStatus eventStatus,
+
 
         Long ticketTierId,
         TicketType ticketType,

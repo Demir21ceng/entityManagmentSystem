@@ -21,4 +21,13 @@ public interface RegistrationRepository extends JpaRepository<Registration,Long>
     // Organizatörün etkinliğine ait tüm kayıtlar (dashboard için)
     List<Registration> findByEventId(Long eventId);
 
+    // Admin silme işlemleri için cascade
+    void deleteByAttendeeId(Long attendeeId);
+    void deleteByEventId(Long eventId);
+
+    // Hatırlatma e-postaları için sorgu
+    List<Registration> findByStatusAndIsReminderSentFalseAndEventStartTimeBetween(
+            org.eventhub.eventhub.enums.RegistrationStatus status, 
+            java.time.LocalDateTime start, 
+            java.time.LocalDateTime end);
 }

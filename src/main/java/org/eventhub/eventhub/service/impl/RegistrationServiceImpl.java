@@ -249,6 +249,12 @@ public class RegistrationServiceImpl implements RegistrationService {
                     + allowFrom);
         }
 
+        // 5. Etkinlik bitti mi? (bitiş saatinden sonra check-in olmaz)
+        LocalDateTime eventEnd = registration.getEvent().getEndTime();
+        if (eventEnd != null && now.isAfter(eventEnd)) {
+            throw new BusinessException("Etkinlik sona ermiş, check-in yapılamaz.");
+        }
+
         // 5. Check-in yap
         registration.setCheckedIn(true);
         registration.setCheckInTime(now);
@@ -305,5 +311,17 @@ public class RegistrationServiceImpl implements RegistrationService {
                 .stream()
                 .map(registrationMapper::toDto)
                 .toList();
+    }
+
+    /**
+     * QR kod UUID'si ile bilet detayını döner.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public RegistrationResponseDto getRegistrationByQr(String qrCodeUuid) {
+        Registration registration = registrationRepository.findByQrCodeUuid(qrCodeUuid)
+                .orElseThrow(() -> new NotFoundException("Geçersiz QR kod — kayıt bulunamadı"));
+
+        return registrationMapper.toDto(registration);
     }
 }

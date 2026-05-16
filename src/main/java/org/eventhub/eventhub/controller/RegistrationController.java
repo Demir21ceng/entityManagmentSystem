@@ -137,15 +137,25 @@ public class RegistrationController {
     @PreAuthorize("hasRole('ORGANIZER') or hasRole('ADMIN')")
     public ResponseEntity<List<RegistrationResponseDto>> getEventRegistrations(
             @PathVariable Long eventId,
-            Principal principal,
-            @RequestHeader("Authorization") String authHeader) {
+            Principal principal) {
 
-        // ADMIN ise sahiplik kontrolünü atlamak için null geç
-        // (normalde JWT'den rol çekilir — burada Security context'ten okumak daha temiz,
-        //  ama header parse etmek sadelik açısından tutarlı)
         Long requesterId = Long.valueOf(principal.getName());
         return ResponseEntity.ok(
                 registrationService.getRegistrationsByEvent(eventId, requesterId)
         );
+    }
+
+    // ----------------------------------------------------------------
+    // PUBLIC — QR okutarak bilet detayını gör
+    // ----------------------------------------------------------------
+
+    /**
+     * Sadece QR kod UUID'si ile biletin ve etkinliğin detaylarını döner.
+     * Bu endpoint herkese açıktır.
+     */
+    @GetMapping("/qr/{qrCodeUuid}")
+    public ResponseEntity<RegistrationResponseDto> getRegistrationByQr(@PathVariable String qrCodeUuid) {
+        log.info("QR bilet bilgisi istendi [qrCodeUuid={}]", qrCodeUuid);
+        return ResponseEntity.ok(registrationService.getRegistrationByQr(qrCodeUuid));
     }
 }

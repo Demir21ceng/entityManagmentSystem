@@ -102,8 +102,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/events/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/categories").permitAll()
 
-                        // Statik dosyalar
+                        // Statik dosyalar ve public bilet detayları
                         .requestMatchers("/images/**", "/uploads/**", "/qrcodes/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/registrations/qr/**").permitAll()
 
                         // Admin endpoint'leri sadece ADMIN rolüne
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

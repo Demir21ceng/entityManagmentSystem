@@ -17,9 +17,10 @@ import java.util.List;
 @Table(name = "users")
 @Getter
 @Setter
-@NoArgsConstructor
 @AllArgsConstructor
+@NoArgsConstructor
 @Builder
+
 public class User {  // ← implements UserDetails kaldırıldı
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

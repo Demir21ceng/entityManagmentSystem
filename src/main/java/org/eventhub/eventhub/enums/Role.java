@@ -5,3 +5,4 @@ public enum Role {
     ATTENDEE,   // Dökümanda ATTENDEE olarak geçiyor
     ADMIN
 }
+

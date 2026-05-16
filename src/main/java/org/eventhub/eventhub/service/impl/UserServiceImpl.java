@@ -40,7 +40,6 @@
         public String register(UserRegisterRequestDto request){
             if(userRepository.existsByEmail(request.getEmail()) || userRepository.existsByUserName(request.getUserName()))
                 throw new BusinessException("Email or username already exists");
-
             User user = userMapper.toEntity(request);
             user.setPassword(bCryptPasswordEncoder.encode(request.getPassword()));
             userRepository.save(user);

@@ -87,4 +87,19 @@ public interface EventRepository extends JpaRepository<Event, Long> {
             WHERE e.organizer.id = :organizerId
             """)
     List<EventSummaryResponseDto> findByOrganizerId(@Param("organizerId") Long organizerId);
+
+    List<Event> findByEndTimeBeforeAndEventStatus(LocalDateTime endTime, EventStatus eventStatus);
+
+
+    // Admin istatistik sorguları
+    long countByEventStatus(EventStatus status);
+
+    // Admin — tüm etkinlikler (category + organizer JOIN)
+    @Query("""
+            SELECT DISTINCT e FROM Event e
+            LEFT JOIN FETCH e.category
+            LEFT JOIN FETCH e.organizer
+            ORDER BY e.createdAt DESC
+            """)
+    List<Event> findAllWithDetails();
 }
