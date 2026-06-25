@@ -3,7 +3,6 @@ package org.eventhub.eventhub.config;
 import org.eventhub.eventhub.security.JwtFilter;
 import org.eventhub.eventhub.security.JwtUtil;
 import org.eventhub.eventhub.security.RateLimitFilter;
-import org.eventhub.eventhub.security.TokenBlacklistService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,19 +29,17 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtUtil jwtUtil;
-    private final TokenBlacklistService blacklistService;
 
     @Value("${cors.allowed-origins}")
     private String allowedOriginsRaw;
 
-    public SecurityConfig(JwtUtil jwtUtil, TokenBlacklistService blacklistService) {
+    public SecurityConfig(JwtUtil jwtUtil) {
         this.jwtUtil = jwtUtil;
-        this.blacklistService = blacklistService;
     }
 
     @Bean
     public JwtFilter jwtFilter() {
-        return new JwtFilter(jwtUtil, blacklistService);
+        return new JwtFilter(jwtUtil);
     }
 
     @Bean
@@ -51,7 +48,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http){
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
@@ -125,7 +122,7 @@ public class SecurityConfig {
 
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowCredentials(true);
-        config.setAllowedOrigins(origins);
+        config.setAllowedOriginPatterns(origins);
         config.setAllowedHeaders(List.of("*"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setMaxAge(3600L);
@@ -141,7 +138,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) {
         return config.getAuthenticationManager();
     }
 }

@@ -35,6 +35,9 @@ public record RegistrationResponseDto(
         RegistrationStatus status,
         boolean checkedIn,
 
+        String attendeeName,
+        String attendeeEmail,
+
         @JsonFormat(pattern = "yyyy-MM-dd HH:mm")
         LocalDateTime checkInTime,
 

@@ -40,9 +40,10 @@ public interface RegistrationService {
      * ORGANIZER veya ADMIN yetkisi gerektirir.
      *
      * @param qrCodeUuid QR koddan okunan UUID
+     * @param requesterId İstekte bulunan kullanıcının ID'si
      * @return Güncellenmiş kayıt bilgileri
      */
-    RegistrationResponseDto checkIn(String qrCodeUuid);
+    RegistrationResponseDto checkIn(String qrCodeUuid, Long requesterId);
 
     /**
      * Giriş yapan attendee'nin tüm kayıtlarını döner.
@@ -70,4 +71,14 @@ public interface RegistrationService {
      * @return Kayıt bilgisi
      */
     RegistrationResponseDto getRegistrationByQr(String qrCodeUuid);
+
+    /**
+     * Güvenli check-in sorgulama metodu.
+     * Sadece ORGANIZER ve ADMIN erişebilir.
+     *
+     * @param qrCodeUuid QR kod UUID'si
+     * @param requesterId İstekte bulunan kullanıcının ID'si
+     * @return Kayıt bilgisi (Katılımcı detayları dahil)
+     */
+    RegistrationResponseDto getRegistrationDetailsForCheckIn(String qrCodeUuid, Long requesterId);
 }

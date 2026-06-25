@@ -23,7 +23,6 @@ import java.util.List;
 public class JwtFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
-    private final TokenBlacklistService blacklistService;
 
     // Bu endpoint'lerde filter'ı tamamen atla
     @Override
@@ -55,12 +54,6 @@ public class JwtFilter extends OncePerRequestFilter {
             // Token boş mu?
             if (token.isBlank()) {
                 filterChain.doFilter(request, response);
-                return;
-            }
-
-            if (blacklistService.isBlacklisted(token)) {
-                log.warn("Blacklist'teki token kullanılmaya çalışıldı!");
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token geçersiz kılınmış");
                 return;
             }
 

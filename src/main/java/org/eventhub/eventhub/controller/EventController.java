@@ -118,13 +118,17 @@ public class EventController {
     @GetMapping("/search")
     public ResponseEntity<Page<EventSummaryResponseDto>> searchEvents(
             @RequestParam(required = false) String search,
-            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) List<Long> categoryIds,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+            @RequestParam(required = false) String location,
+            @RequestParam(required = false) Double minPrice,
+            @RequestParam(required = false) Double maxPrice,
+            @RequestParam(required = false) org.eventhub.eventhub.enums.EventType eventType,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size) {
         return ResponseEntity.ok(
-                eventServices.searchEvents(search, categoryId, startDate, endDate, page, size)
+                eventServices.searchEvents(search, categoryIds, startDate, endDate, location, minPrice, maxPrice, eventType, page, size)
         );
     }
 

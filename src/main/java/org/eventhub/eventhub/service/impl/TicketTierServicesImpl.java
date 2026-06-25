@@ -12,6 +12,7 @@ import org.eventhub.eventhub.mapper.TicketTierMapper;
 import org.eventhub.eventhub.repo.EventRepository;
 import org.eventhub.eventhub.repo.TicketTierRepository;
 import org.eventhub.eventhub.service.TicketTierService;
+import org.eventhub.eventhub.service.RedisStockService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -23,6 +24,7 @@ public class TicketTierServicesImpl  implements TicketTierService {
     private final TicketTierRepository ticketTierRepository;
     private final EventRepository eventRepository;
     private final TicketTierMapper ticketTierMapper;
+    private final RedisStockService redisStockService;
 
     public List<TicketTierResponse> getTiersByEvent(Long eventId) {
         return ticketTierRepository.findByEventId(eventId)
@@ -50,6 +52,10 @@ public class TicketTierServicesImpl  implements TicketTierService {
         TicketTier tier = ticketTierMapper.toEntity(request);
         tier.setEvent(event);
         ticketTierRepository.save(tier);
+        
+        // REDIS STOK: Bilet türü ilk defa oluşturuldu, başlangıç stokunu Redis'e yaz
+        redisStockService.initOrUpdateStock(tier.getId(), tier.getTotalQuantity());
+        
         return ticketTierMapper.toResponse(tier);
     }
 
@@ -62,6 +68,11 @@ public class TicketTierServicesImpl  implements TicketTierService {
             throw new BusinessException("Bu bilet türünü düzenleyemezsiniz");
         }
 
+        if (tier.getEvent().getEventStatus() == EventStatus.CANCELLED ||
+                tier.getEvent().getEventStatus() == EventStatus.COMPLETED) {
+            throw new BusinessException("Tamamlanmış veya iptal edilmiş bir etkinliğin bilet türü güncellenemez");
+        }
+
         if (request.getTotalQuantity() < tier.getSoldCount()) {
             throw new BusinessException(
                     "Toplam adet, satılan bilet sayısından (" + tier.getSoldCount() + ") az olamaz"
@@ -72,6 +83,11 @@ public class TicketTierServicesImpl  implements TicketTierService {
 
         ticketTierMapper.updateEntityFromDto(request, tier); // manuel setter'lar gitti
         ticketTierRepository.save(tier);
+        
+        // REDIS STOK: Toplam kapasite değişti, yeni kalan stoku hesaplayıp Redis'e güncelle
+        int newAvailableStock = tier.getTotalQuantity() - tier.getSoldCount();
+        redisStockService.initOrUpdateStock(tier.getId(), newAvailableStock);
+        
         return ticketTierMapper.toResponse(tier);
     }
 
@@ -84,11 +100,18 @@ public class TicketTierServicesImpl  implements TicketTierService {
             throw new BusinessException("Bu bilet türünü silemezsiniz");
         }
 
+        if (tier.getEvent().getEventStatus() == EventStatus.COMPLETED) {
+            throw new BusinessException("Tamamlanmış bir etkinliğin bilet türü silinemez");
+        }
+
         if (tier.getSoldCount() > 0) {
             throw new BusinessException("Satış yapılmış bilet türü silinemez");
         }
 
         ticketTierRepository.delete(tier);
+        
+        // REDIS STOK: Bilet türü silindi, Redis'ten de anahtarı uçur
+        redisStockService.deleteStock(tierId);
     }
 
     // --- VALIDATION ---
@@ -99,6 +122,22 @@ public class TicketTierServicesImpl  implements TicketTierService {
         }
         if (!request.getSaleEndDate().isBefore(event.getStartTime())) {
             throw new BusinessException("Satış bitiş tarihi, etkinlik başlangıcından önce olmalı");
+        }
+
+        // Early Bird bitiş < Normal başlangıç kuralı kontrolü
+        List<TicketTier> existingTiers = ticketTierRepository.findByEventId(event.getId());
+        for (TicketTier tier : existingTiers) {
+            if (request.getTicketType() == org.eventhub.eventhub.enums.TicketType.EARLY_BIRD 
+                    && tier.getTicketType() == org.eventhub.eventhub.enums.TicketType.NORMAL) {
+                if (!request.getSaleEndDate().isBefore(tier.getSaleStartDate())) {
+                    throw new BusinessException("Early Bird bilet satışı, Normal bilet satışından önce bitmeli!");
+                }
+            } else if (request.getTicketType() == org.eventhub.eventhub.enums.TicketType.NORMAL 
+                    && tier.getTicketType() == org.eventhub.eventhub.enums.TicketType.EARLY_BIRD) {
+                if (!request.getSaleStartDate().isAfter(tier.getSaleEndDate())) {
+                    throw new BusinessException("Normal bilet satışı, Early Bird bilet satışı bittikten sonra başlamalı!");
+                }
+            }
         }
     }
 

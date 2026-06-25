@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.eventhub.eventhub.dto.users.UserResponseTokenDto;
 import org.eventhub.eventhub.dto.users.UserLoginRequestDto;
 import org.eventhub.eventhub.dto.users.UserRegisterRequestDto;
+import org.eventhub.eventhub.dto.users.TokenRefreshRequestDto;
 import org.eventhub.eventhub.security.XssSanitizer;
 import org.eventhub.eventhub.service.UserServices;
 import org.springframework.http.ResponseEntity;
@@ -31,14 +32,15 @@ public class UserController {
         //  Log injection fix: newline karakterleri temizlendi
         log.info("Login isteği geldi: {}", xssSanitizer.sanitizeForLog(request.getIdentifier()));
 
-        String token = userService.login(request.getIdentifier(), request.getPassword());
+        UserResponseTokenDto responseDto = userService.login(request.getIdentifier(), request.getPassword());
 
         log.info("Kullanıcı giriş yaptı");
-        return ResponseEntity.ok(new UserResponseTokenDto(token));
+        return ResponseEntity.ok(responseDto);
     }
 
-    @GetMapping("/hash")
-    public ResponseEntity<String> hash(@RequestParam String password) {
-        return ResponseEntity.ok(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(12).encode(password));
+    @PostMapping("/refresh")
+    public ResponseEntity<UserResponseTokenDto> refresh(@Valid @RequestBody TokenRefreshRequestDto request) {
+        UserResponseTokenDto responseDto = userService.refreshToken(request.getRefreshToken());
+        return ResponseEntity.ok(responseDto);
     }
 }

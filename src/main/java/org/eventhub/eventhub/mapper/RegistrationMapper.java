@@ -23,5 +23,7 @@ public interface RegistrationMapper {
     @Mapping(target = "ticketType",       source = "ticketTier.ticketType")
     @Mapping(target = "price",            source = "ticketTier.price")
     @Mapping(target = "checkedIn",        source = "checkedIn")
+    @Mapping(target = "attendeeName",     source = "attendee.userName")
+    @Mapping(target = "attendeeEmail",    source = "attendee.email")
     RegistrationResponseDto toDto(Registration registration);
 }

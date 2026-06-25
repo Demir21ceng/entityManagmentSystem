@@ -23,6 +23,10 @@ public class JwtUtil {
     @Value("${jwt.refresh-expiration}")
     private long refreshValidityInMilliseconds;
 
+    /**
+     * application.properties'ten alınan secret key'i kriptografik anahtara çevirir.
+     * HS256 algoritması için anahtarın minimum 32 byte (256 bit) olması güvenlik için zorunludur.
+     */
     private Key getKey() {
         byte[] keyBytes = secretString.getBytes();
         // HS256 için minimum 32 byte (256 bit) zorunlu
@@ -32,37 +36,56 @@ public class JwtUtil {
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
-    // Access Token (kısa süreli, örn: 15 dakika)
+    /**
+     * Access Token (Erişim Jetonu) üretir.
+     * Kısa sürelidir (örn: 15 dakika). API endpointlerine erişim için kullanılır.
+     */
     public String createAccessToken(Long userId, String role) {
         return buildToken(userId, role, validityInMilliseconds, "access");
     }
 
-    // Refresh Token (uzun süreli, örn: 7 gün)
+    /**
+     * Refresh Token (Yenileme Jetonu) üretir.
+     * Uzun sürelidir (örn: 7 gün). Süresi dolan Access Token'ı yenilemek için kullanılır.
+     */
     public String createRefreshToken(Long userId, String role) {
         return buildToken(userId, role, refreshValidityInMilliseconds, "refresh");
     }
 
+    /**
+     * JWT (JSON Web Token) oluşturma motoru.
+     * Token'ın içine kullanıcı ID'si (subject), rolü ve tipi (access/refresh) gömülür.
+     */
     private String buildToken(Long userId, String role, long expiry, String tokenType) {
         Claims claims = Jwts.claims().setSubject(String.valueOf(userId));
-        claims.put("role", role);
+        claims.put("role", role); // Spring Security'deki yetki kontrolleri için
         claims.put("type", tokenType); // access mi refresh mi olduğunu token içine göm
 
         return Jwts.builder()
-                .setClaims(claims)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + expiry))
-                .signWith(getKey()) // Algoritma otomatik seçilir (HS256+)
-                .compact();
+                .setClaims(claims) // Payload kısmı (veri)
+                .setIssuedAt(new Date()) // Üretiliş tarihi
+                .setExpiration(new Date(System.currentTimeMillis() + expiry)) // Bitiş tarihi
+                .signWith(getKey()) // Algoritma otomatik seçilir (HS256+) ve imzalanır
+                .compact(); // String haline getirilir
     }
 
+    /**
+     * Token içinden kullanıcı ID'sini (Subject) çıkarır.
+     */
     public String getUserIdFromToken(String token) {
         return parseClaims(token).getSubject();
     }
 
+    /**
+     * Token içinden kullanıcının rolünü (Örn: ROLE_ADMIN) çıkarır.
+     */
     public String getRoleFromToken(String token) {
         return (String) parseClaims(token).get("role");
     }
 
+    /**
+     * Token'ın tipini (access veya refresh) döner.
+     */
     public String getTokenType(String token) {
         try {
             return (String) parseClaims(token).get("type");

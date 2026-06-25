@@ -4,5 +4,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 
 public enum TicketType {
     VIP,
-    NORMAL
+    NORMAL,
+    EARLY_BIRD,
+    STUDENT
 }

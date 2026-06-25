@@ -22,4 +22,6 @@ public interface TicketTierRepository extends JpaRepository<TicketTier, Long> {
 
     @Query("SELECT COALESCE(SUM(t.totalQuantity), 0) FROM TicketTier t WHERE t.event.id = :eventId")
     int sumTotalQuantityByEventId(Long eventId);
+
+    List<TicketTier> findBySaleEndDateBefore(java.time.LocalDateTime now);
 }

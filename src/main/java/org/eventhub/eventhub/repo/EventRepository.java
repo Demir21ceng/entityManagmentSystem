@@ -10,6 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -17,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface EventRepository extends JpaRepository<Event, Long> {
+public interface EventRepository extends JpaRepository<Event, Long>, JpaSpecificationExecutor<Event> {
 
     @Query("""
     SELECT new org.eventhub.eventhub.dto.event.EventSummaryResponseDto(
@@ -48,35 +49,7 @@ public interface EventRepository extends JpaRepository<Event, Long> {
     Optional<EventResponseDto> findEventDetailById(@Param("id") Long id);
 
 
-    @Query(value = """
-    SELECT e.id, e.title, e.start_time as startTime, e.status as eventStatus,
-           e.location, c.name as categoryName, e.image_path as imagePath
-    FROM events e
-    JOIN categories c ON c.id = e.category_id
-    WHERE e.status = 'PUBLISHED'
-    AND (CAST(:searchPattern AS text) IS NULL OR LOWER(e.title) LIKE :searchPattern OR LOWER(e.description) LIKE :searchPattern)
-    AND (CAST(:categoryId AS bigint) IS NULL OR c.id = :categoryId)
-    AND (CAST(:startDate AS timestamp) IS NULL OR e.start_time >= CAST(:startDate AS timestamp))
-    AND (CAST(:endDate AS timestamp) IS NULL OR e.start_time <= CAST(:endDate AS timestamp))
-    """,
-            countQuery = """
-    SELECT COUNT(*) FROM events e
-    JOIN categories c ON c.id = e.category_id
-    WHERE e.status = 'PUBLISHED'
-    AND (CAST(:searchPattern AS text) IS NULL OR LOWER(e.title) LIKE :searchPattern OR LOWER(e.description) LIKE :searchPattern)
-    AND (CAST(:categoryId AS bigint) IS NULL OR c.id = :categoryId)
-    AND (CAST(:startDate AS timestamp) IS NULL OR e.start_time >= CAST(:startDate AS timestamp))
-    AND (CAST(:endDate AS timestamp) IS NULL OR e.start_time <= CAST(:endDate AS timestamp))
-    """,
-            nativeQuery = true)
-    Page<EventSummaryProjection> searchEvents(
-            @Param("searchPattern") String searchPattern,
-            @Param("categoryId") Long categoryId,
-            @Param("startDate") LocalDateTime startDate,
-            @Param("endDate") LocalDateTime endDate,
-            Pageable pageable
-    );
-
+    // Removed old native search query in favor of JpaSpecificationExecutor
     // Organizatörün kendi etkinlikleri (dashboard için)
     @Query("""
             SELECT new org.eventhub.eventhub.dto.event.EventSummaryResponseDto(

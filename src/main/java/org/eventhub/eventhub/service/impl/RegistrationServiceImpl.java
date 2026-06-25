@@ -18,10 +18,14 @@ import org.eventhub.eventhub.repo.TicketTierRepository;
 import org.eventhub.eventhub.repo.UserRepository;
 import org.eventhub.eventhub.service.EmailService;
 import org.eventhub.eventhub.service.RegistrationService;
+import org.eventhub.eventhub.service.RedisStockService;
 import org.eventhub.eventhub.util.QrCodeService;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Async;
+import org.eventhub.eventhub.event.EventCompletedEvent;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -35,7 +39,7 @@ import java.util.UUID;
  * 1. PESSIMISTIC LOCK: soldCount artışı sırasında TicketTier satırı kilitlenir.
  *    Aynı anda gelen 2 istek birbirini bekler → ikisi de aynı bileti alamaz.
  *    Kaynak: ticketTierRepository.findByIdWithLock(tierId)
- *
+ *cd
  * 2. TRANSACTION SINIRI: Sadece DB işlemleri @Transactional kapsamında.
  *    Email ve QR üretimi transaction bittikten SONRA, @Async ile çalışır.
  *    → Email fail olsa kayıt silinmez.
@@ -55,6 +59,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final RegistrationMapper     registrationMapper;
     private final QrCodeService          qrCodeService;
     private final EmailService           emailService;
+    private final RedisStockService      redisStockService;
 
     // ----------------------------------------------------------------
     // REGISTER — Etkinliğe kayıt ol
@@ -96,8 +101,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             throw new BusinessException("Bu etkinliğe zaten kayıtlısınız");
         }
 
-        // 4. Bilet türü bu etkinliğe ait mi? — PESSIMISTIC LOCK ile al
-        TicketTier tier = ticketTierRepository.findByIdWithLock(ticketTierId)
+        // 4. Bilet türü bu etkinliğe ait mi? — PESSIMISTIC LOCK KALDIRILDI! Normal findById yapılıyor.
+        TicketTier tier = ticketTierRepository.findById(ticketTierId)
                 .orElseThrow(() -> new NotFoundException("Bilet türü bulunamadı"));
 
         if (!tier.getEvent().getId().equals(eventId)) {
@@ -115,46 +120,50 @@ public class RegistrationServiceImpl implements RegistrationService {
                     + tier.getSaleEndDate() + ")");
         }
 
-        // 6. Stok kontrolü
-        int available = tier.getTotalQuantity() - tier.getSoldCount();
-        if (available <= 0) {
+        // 6. REDIS İLE ATOMİK STOK KONTROLÜ (DB'ye hiç yormadan)
+        boolean isReserved = redisStockService.decrementStock(ticketTierId);
+        if (!isReserved) {
             throw new BusinessException("Bu bilet türü tükenmiştir");
         }
 
-        // 7. Kullanıcıyı bul
-        User attendee = userRepository.findById(attendeeId)
-                .orElseThrow(() -> new NotFoundException("Kullanıcı bulunamadı"));
-
-        // 8. SoldCount artır (LOCK sayesinde concurrent güvenli)
-        tier.setSoldCount(tier.getSoldCount() + 1);
-        // ticketTierRepository.save(tier) — @Transactional flush eder, explicit save gerekmez
-
-        // 9. Kayıt oluştur
-        Registration registration = new Registration();
-        registration.setAttendee(attendee);
-        registration.setEvent(event);
-        registration.setTicketTier(tier);
-        registration.setQrCodeUuid(UUID.randomUUID().toString());
-        registration.setStatus(RegistrationStatus.CONFIRMED);
-        registration.setCheckedIn(false);
-        registrationRepository.save(registration);
-
-        log.info("Kayıt oluşturuldu [id={}, user={}, event={}]",
-                registration.getId(), attendeeId, eventId);
-
-        // 10. QR kod üret (transaction dışında — IOException mevcut TX'i bozmasın)
-        //     Transaction henüz commit olmadı ama UUID artık sabit, QR üretebiliriz.
         try {
-            qrCodeService.generateAndSave(registration.getQrCodeUuid());
+            // 7. Kullanıcıyı bul
+            User attendee = userRepository.findById(attendeeId)
+                    .orElseThrow(() -> new NotFoundException("Kullanıcı bulunamadı"));
+
+            // 8. SoldCount artır (Artık DB lock olmadan güncelleniyor, race condition Redis tarafından engellendi)
+            tier.setSoldCount(tier.getSoldCount() + 1);
+
+            // 9. Kayıt oluştur
+            Registration registration = new Registration();
+            registration.setAttendee(attendee);
+            registration.setEvent(event);
+            registration.setTicketTier(tier);
+            registration.setQrCodeUuid(UUID.randomUUID().toString());
+            registration.setStatus(RegistrationStatus.CONFIRMED);
+            registration.setCheckedIn(false);
+            registrationRepository.save(registration);
+
+            log.info("Kayıt oluşturuldu [id={}, user={}, event={}]",
+                    registration.getId(), attendeeId, eventId);
+
+            // 10. QR kod üret (transaction dışında — IOException mevcut TX'i bozmasın)
+            try {
+                qrCodeService.generateAndSave(registration.getQrCodeUuid());
+            } catch (Exception e) {
+                log.error("QR kod üretilemedi [uuid={}]: {}", registration.getQrCodeUuid(), e.getMessage());
+            }
+
+            // 11. Onay emaili — @Async
+            emailService.sendRegistrationConfirmation(registration);
+
+            return registrationMapper.toDto(registration);
+
         } catch (Exception e) {
-            log.error("QR kod üretilemedi [uuid={}]: {}", registration.getQrCodeUuid(), e.getMessage());
-            // QR fail → kaydı iptal etme, kullanıcıya UUID'yi döndür, QR sonra yeniden üretilir
+            // Herhangi bir hatada (örneğin DB kayıt hatası) stoku Redis'e geri iade et (Rollback)
+            redisStockService.incrementStock(ticketTierId);
+            throw e;
         }
-
-        // 11. Onay emaili — @Async, transaction commit'ten bağımsız
-        emailService.sendRegistrationConfirmation(registration);
-
-        return registrationMapper.toDto(registration);
     }
 
     // ----------------------------------------------------------------
@@ -191,13 +200,14 @@ public class RegistrationServiceImpl implements RegistrationService {
             throw new BusinessException("Etkinlik başladıktan sonra kayıt iptal edilemez");
         }
 
-        // SoldCount geri azalt (pessimistic lock gerekli — ama cancel nadiren concurrent,
-        //   yine de güvenli: en kötü sold count negatife düşmez çünkü CONFIRMED check var)
-        TicketTier tier = ticketTierRepository.findByIdWithLock(registration.getTicketTier().getId())
+        // SoldCount geri azalt (Pessimistic lock gerekmez, Redis kullanıyoruz)
+        TicketTier tier = ticketTierRepository.findById(registration.getTicketTier().getId())
                 .orElseThrow(() -> new NotFoundException("Bilet türü bulunamadı"));
 
         if (tier.getSoldCount() > 0) {
             tier.setSoldCount(tier.getSoldCount() - 1);
+            // REDIS: İptal edildiği için stoku Redis'e iade et
+            redisStockService.incrementStock(tier.getId());
         }
 
         // Durumu güncelle
@@ -225,10 +235,22 @@ public class RegistrationServiceImpl implements RegistrationService {
      */
     @Override
     @Transactional
-    public RegistrationResponseDto checkIn(String qrCodeUuid) {
+    public RegistrationResponseDto checkIn(String qrCodeUuid, Long requesterId) {
         // 1. QR ile kayıt bul
         Registration registration = registrationRepository.findByQrCodeUuid(qrCodeUuid)
                 .orElseThrow(() -> new BusinessException("Geçersiz QR kod — kayıt bulunamadı"));
+
+        // Sahiplik kontrolü: Sadece bu etkinliğin sahibi olan organizatör veya admin check-in yapabilir
+        boolean isAdmin = org.springframework.security.core.context.SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getAuthorities()
+                .stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+
+        if (!isAdmin && !registration.getEvent().getOrganizer().getId().equals(requesterId)) {
+            throw new org.springframework.security.access.AccessDeniedException("Bu etkinliğin biletleri için check-in yapma yetkiniz yok");
+        }
 
         // 2. İptal edilmiş kayda check-in olmaz
         if (registration.getStatus() == RegistrationStatus.CANCELLED) {
@@ -241,7 +263,15 @@ public class RegistrationServiceImpl implements RegistrationService {
                     + registration.getCheckInTime());
         }
 
-        // 4. Etkinlik başladı mı? (15 dakika öncesinden de izin ver — pratik kullanım için)
+        // 4. Etkinlik durumu kontrolü
+        if (registration.getEvent().getEventStatus() == EventStatus.CANCELLED) {
+            throw new BusinessException("Bu etkinlik iptal edilmiş, check-in yapılamaz.");
+        }
+        if (registration.getEvent().getEventStatus() == EventStatus.COMPLETED) {
+            throw new BusinessException("Bu etkinlik tamamlanmış, check-in yapılamaz.");
+        }
+
+        // 5. Etkinlik başladı mı? (15 dakika öncesinden de izin ver — pratik kullanım için)
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime allowFrom = registration.getEvent().getStartTime().minusMinutes(15);
         if (now.isBefore(allowFrom)) {
@@ -249,7 +279,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                     + allowFrom);
         }
 
-        // 5. Etkinlik bitti mi? (bitiş saatinden sonra check-in olmaz)
+        // 6. Etkinlik bitti mi? (bitiş saatinden sonra check-in olmaz)
         LocalDateTime eventEnd = registration.getEvent().getEndTime();
         if (eventEnd != null && now.isAfter(eventEnd)) {
             throw new BusinessException("Etkinlik sona ermiş, check-in yapılamaz.");
@@ -323,5 +353,55 @@ public class RegistrationServiceImpl implements RegistrationService {
                 .orElseThrow(() -> new NotFoundException("Geçersiz QR kod — kayıt bulunamadı"));
 
         return registrationMapper.toDto(registration);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RegistrationResponseDto getRegistrationDetailsForCheckIn(String qrCodeUuid, Long requesterId) {
+        Registration registration = registrationRepository.findByQrCodeUuid(qrCodeUuid)
+                .orElseThrow(() -> new NotFoundException("Geçersiz QR kod — kayıt bulunamadı"));
+
+        boolean isAdmin = org.springframework.security.core.context.SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getAuthorities()
+                .stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+
+        if (!isAdmin && !registration.getEvent().getOrganizer().getId().equals(requesterId)) {
+            throw new AccessDeniedException("Bu etkinliğin bilet detaylarını görme yetkiniz yok");
+        }
+
+        return registrationMapper.toDto(registration);
+    }
+
+    // ----------------------------------------------------------------
+    // EVENT LISTENER — Etkinlik Tamamlandığında Temizlik
+    // ----------------------------------------------------------------
+
+    /**
+     * BEST PRACTICE (Event-Driven Architecture):
+     * EventService veya AdminService bir etkinliği COMPLETED yaptığında,
+     * RegistrationService bu olayı (event) duyar ve QR kodları temizler.
+     */
+    @EventListener
+    @Transactional
+    public void onEventCompleted(EventCompletedEvent event) {
+        log.info("EventCompletedEvent tetiklendi: Etkinlik {} için QR kodlar siliniyor.", event.getEventId());
+
+        List<Registration> eventRegistrations = registrationRepository.findByEventId(event.getEventId());
+        for (Registration reg : eventRegistrations) {
+            // Sadece CONFIRMED veya CHECKED_IN olanları EXPIRED yap (CANCELLED olanları ellemeyelim)
+            if (reg.getStatus() == RegistrationStatus.CONFIRMED || reg.getStatus() == RegistrationStatus.CHECKED_IN) {
+                reg.setStatus(RegistrationStatus.EXPIRED);
+            }
+            
+            // QR kodu fiziksel olarak sil
+            if (reg.getQrCodeUuid() != null) {
+                qrCodeService.deleteQrCode(reg.getQrCodeUuid());
+            }
+        }
+        registrationRepository.saveAll(eventRegistrations);
+        log.info("Etkinlik {} için bilet temizliği tamamlandı.", event.getEventId());
     }
 }

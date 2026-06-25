@@ -97,10 +97,26 @@ public class RegistrationController {
     @PostMapping("/check-in")
     @PreAuthorize("hasRole('ORGANIZER') or hasRole('ADMIN')")
     public ResponseEntity<RegistrationResponseDto> checkIn(
-            @RequestParam String qrCode) {
+            @RequestParam String qrCode,
+            Principal principal) {
 
-        log.info("Check-in isteği [qrCode={}]", qrCode);
-        return ResponseEntity.ok(registrationService.checkIn(qrCode));
+        Long requesterId = Long.valueOf(principal.getName());
+        log.info("Check-in isteği [qrCode={}, requesterId={}]", qrCode, requesterId);
+        return ResponseEntity.ok(registrationService.checkIn(qrCode, requesterId));
+    }
+
+    /**
+     * Güvenli check-in sorgulama endpoint'i.
+     * Sadece ORGANIZER ve ADMIN erişebilir, katılımcı bilgileri (ad/soyad/e-posta) döner.
+     */
+    @GetMapping("/check-in/details/{qrCodeUuid}")
+    @PreAuthorize("hasRole('ORGANIZER') or hasRole('ADMIN')")
+    public ResponseEntity<RegistrationResponseDto> getRegistrationDetailsForCheckIn(
+            @PathVariable String qrCodeUuid,
+            Principal principal) {
+        Long requesterId = Long.valueOf(principal.getName());
+        log.info("Check-in detay isteği [qrCodeUuid={}, requesterId={}]", qrCodeUuid, requesterId);
+        return ResponseEntity.ok(registrationService.getRegistrationDetailsForCheckIn(qrCodeUuid, requesterId));
     }
 
     // ----------------------------------------------------------------
